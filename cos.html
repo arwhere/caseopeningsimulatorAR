@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Case Opening Simulator</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        body {
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 80px;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            border-radius: 12px;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            color: var(--tg-theme-text-color, #000000);
+        }
+
+        .subtitle {
+            color: var(--tg-theme-hint-color, #999999);
+            font-size: 14px;
+        }
+
+        .balance-card {
+            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .balance-amount {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--tg-theme-button-color, #2481cc);
+        }
+
+        .section-title {
+            font-size: 18px;
+            margin: 20px 0 12px 0;
+            color: var(--tg-theme-text-color, #000000);
+        }
+
+        .cases-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .case-card {
+            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .case-card.selected {
+            border-color: var(--tg-theme-button-color, #2481cc);
+        }
+
+        .case-card:active {
+            transform: scale(0.98);
+        }
+
+        .case-emoji {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .case-name {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .case-price {
+            font-size: 16px;
+            font-weight: bold;
+            color: var(--tg-theme-button-color, #2481cc);
+            margin-bottom: 4px;
+        }
+
+        .case-rewards {
+            font-size: 12px;
+            color: var(--tg-theme-hint-color, #999999);
+        }
+
+        .action-section {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--tg-theme-bg-color, #ffffff);
+            padding: 16px;
+            border-top: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
+        }
+
+        .selected-case-info {
+            text-align: center;
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #999999);
+        }
+
+        .open-case-btn {
+            width: 100%;
+            background: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .open-case-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .open-case-btn:active:not(:disabled) {
+            opacity: 0.8;
+        }
+
+        .result-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .result-content {
+            background: var(--tg-theme-bg-color, #ffffff);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            max-width: 300px;
+            width: 100%;
+        }
+
+        .result-emoji {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+
+        .result-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .result-amount {
+            font-size: 32px;
+            font-weight: bold;
+            color: #31b545;
+            margin: 16px 0;
+        }
+
+        .close-result-btn {
+            background: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .history-section {
+            margin-top: 20px;
+        }
+
+        .history-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
+            font-size: 14px;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .history-profit {
+            font-weight: 600;
+        }
+
+        .profit-positive {
+            color: #31b545;
+        }
+
+        .profit-negative {
+            color: #e53935;
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                max-width: 400px;
+            }
+            
+            .cases-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Case Opening Simulator</h1>
+            <div class="subtitle">Открывай кейсы и выигрывай призы!</div>
+        </div>
+
+        <div class="balance-card">
+            <div>Ваш баланс:</div>
+            <div class="balance-amount" id="balance">$1000</div>
+        </div>
+
+        <div class="section-title">Доступные кейсы</div>
+        <div class="cases-grid" id="cases-grid">
+            <!-- Кейсы будут добавлены через JavaScript -->
+        </div>
+
+        <div class="history-section">
+            <div class="section-title">История операций</div>
+            <div class="history-list" id="history-list">
+                <!-- История будет добавлена через JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <div class="action-section">
+        <div class="selected-case-info" id="selected-case-info">Выберите кейс для открытия</div>
+        <button class="open-case-btn" id="open-case-btn" disabled>Открыть кейс</button>
+    </div>
+
+    <div class="result-modal" id="result-modal">
+        <div class="result-content">
+            <div class="result-emoji" id="result-emoji">🎉</div>
+            <div class="result-title">Поздравляем!</div>
+            <div>Вы выиграли:</div>
+            <div class="result-amount" id="result-amount">$0</div>
+            <button class="close-result-btn" id="close-result-btn">Продолжить</button>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.enableClosingConfirmation();
+        
+        // Устанавливаем цвета Telegram, если доступны
+        document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color || '#ffffff');
+        document.documentElement.style.setProperty('--tg-theme-text-color', tg.themeParams.text_color || '#000000');
+        document.documentElement.style.setProperty('--tg-theme-hint-color', tg.themeParams.hint_color || '#999999');
+        document.documentElement.style.setProperty('--tg-theme-button-color', tg.themeParams.button_color || '#2481cc');
+        document.documentElement.style.setProperty('--tg-theme-button-text-color', tg.themeParams.button_text_color || '#ffffff');
+        document.documentElement.style.setProperty('--tg-theme-secondary-bg-color', tg.themeParams.secondary_bg_color || '#f0f0f0');
+
+        // Данные пользователя
+        let userData = {
+            balance: 1000,
+            selectedCase: null,
+            history: []
+        };
+
+        // Данные кейсов
+        const cases = [
+            {
+                id: 1,
+                name: "Базовый кейс",
+                price: 10,
+                emoji: "📦",
+                rewards: [
+                    { amount: 5, probability: 0.3 },
+                    { amount: 10, probability: 0.4 },
+                    { amount: 15, probability: 0.2 },
+                    { amount: 20, probability: 0.1 }
+                ]
+            },
+            {
+                id: 2,
+                name: "Премиум кейс",
+                price: 50,
+                emoji: "💎",
+                rewards: [
+                    { amount: 20, probability: 0.3 },
+                    { amount: 35, probability: 0.4 },
+                    { amount: 50, probability: 0.2 },
+                    { amount: 100, probability: 0.1 }
+                ]
+            },
+            {
+                id: 3,
+                name: "Легендарный кейс",
+                price: 100,
+                emoji: "🔥",
+                rewards: [
+                    { amount: 50, probability: 0.3 },
+                    { amount: 75, probability: 0.4 },
+                    { amount: 100, probability: 0.2 },
+                    { amount: 200, probability: 0.1 }
+                ]
+            },
+            {
+                id: 4,
+                name: "Случайный кейс",
+                price: 25,
+                emoji: "🎲",
+                rewards: [
+                    { amount: 1, probability: 0.1 },
+                    { amount: 10, probability: 0.2 },
+                    { amount: 25, probability: 0.4 },
+                    { amount: 50, probability: 0.2 },
+                    { amount: 150, probability: 0.1 }
+                ]
+            },
+            {
+                id: 5,
+                name: "Мифический кейс",
+                price: 500,
+                emoji: "🌟",
+                rewards: [
+                    { amount: 300, probability: 0.3 },
+                    { amount: 500, probability: 0.4 },
+                    { amount: 700, probability: 0.2 },
+                    { amount: 1000, probability: 0.1 }
+                ]
+            },
+            {
+                id: 6,
+                name: "Мега кейс",
+                price: 2000,
+                emoji: "🚀",
+                rewards: [
+                    { amount: 1800, probability: 0.3 },
+                    { amount: 2000, probability: 0.4 },
+                    { amount: 2500, probability: 0.2 },
+                    { amount: 4000, probability: 0.1 }
+                ]
+            }
+        ];
+
+        // Элементы DOM
+        const balanceElement = document.getElementById('balance');
+        const casesGrid = document.getElementById('cases-grid');
+        const selectedCaseInfo = document.getElementById('selected-case-info');
+        const openCaseBtn = document.getElementById('open-case-btn');
+        const resultModal = document.getElementById('result-modal');
+        const resultAmount = document.getElementById('result-amount');
+        const resultEmoji = document.getElementById('result-emoji');
+        const closeResultBtn = document.getElementById('close-result-btn');
+        const historyList = document.getElementById('history-list');
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            renderCases();
+            updateBalance();
+            renderHistory();
+            
+            // Обработчики событий
+            openCaseBtn.addEventListener('click', openCase);
+            closeResultBtn.addEventListener('click', closeResult);
+        });
+
+        // Отображение кейсов
+        function renderCases() {
+            casesGrid.innerHTML = '';
+            
+            cases.forEach(caseItem => {
+                const caseCard = document.createElement('div');
+                caseCard.className = 'case-card';
+                caseCard.dataset.id = caseItem.id;
+                
+                // Форматируем информацию о наградах
+                const minReward = Math.min(...caseItem.rewards.map(r => r.amount));
+                const maxReward = Math.max(...caseItem.rewards.map(r => r.amount));
+                
+                caseCard.innerHTML = `
+                    <div class="case-emoji">${caseItem.emoji}</div>
+                    <div class="case-name">${caseItem.name}</div>
+                    <div class="case-price">$${caseItem.price}</div>
+                    <div class="case-rewards">$${minReward} - $${maxReward}</div>
+                `;
+                
+                caseCard.addEventListener('click', () => selectCase(caseItem));
+                casesGrid.appendChild(caseCard);
+            });
+        }
+
+        // Выбор кейса
+        function selectCase(caseItem) {
+            userData.selectedCase = caseItem;
+            selectedCaseInfo.textContent = `Выбран: ${caseItem.name} - $${caseItem.price}`;
+            openCaseBtn.disabled = userData.balance < caseItem.price;
+            
+            // Добавляем визуальный эффект выбора
+            document.querySelectorAll('.case-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            const selectedCard = document.querySelector(`.case-card[data-id="${caseItem.id}"]`);
+            selectedCard.classList.add('selected');
+        }
+
+        // Открытие кейса
+        function openCase() {
+            if (!userData.selectedCase || userData.balance < userData.selectedCase.price) {
+                tg.showPopup({
+                    title: 'Ошибка',
+                    message: 'Недостаточно средств для открытия этого кейса!',
+                    buttons: [{ type: 'ok' }]
+                });
+                return;
+            }
+            
+            // Списываем стоимость кейса
+            userData.balance -= userData.selectedCase.price;
+            updateBalance();
+            
+            // Определяем выигрыш
+            const reward = calculateReward(userData.selectedCase);
+            
+            // Добавляем выигрыш к балансу
+            userData.balance += reward;
+            updateBalance();
+            
+            // Добавляем запись в историю
+            addToHistory(userData.selectedCase, reward);
+            
+            // Показываем результат
+            showResult(reward);
+        }
+
+        // Расчет награды на основе вероятностей
+        function calculateReward(caseItem) {
+            const random = Math.random();
+            let cumulativeProbability = 0;
+            
+            for (const reward of caseItem.rewards) {
+                cumulativeProbability += reward.probability;
+                if (random <= cumulativeProbability) {
+                    return reward.amount;
+                }
+            }
+            
+            // Если что-то пошло не так, возвращаем минимальную награду
+            return caseItem.rewards[0].amount;
+        }
+
+        // Показать результат
+        function showResult(amount) {
+            resultAmount.textContent = `$${amount}`;
+            
+            // Выбираем эмодзи в зависимости от размера выигрыша
+            if (amount > userData.selectedCase.price * 2) {
+                resultEmoji.textContent = '🎊';
+            } else if (amount > userData.selectedCase.price) {
+                resultEmoji.textContent = '🎉';
+            } else {
+                resultEmoji.textContent = '🎁';
+            }
+            
+            resultModal.style.display = 'flex';
+            
+            // Вибрация (если поддерживается)
+            if (navigator.vibrate) {
+                navigator.vibrate(200);
+            }
+        }
+
+        // Закрыть результат
+        function closeResult() {
+            resultModal.style.display = 'none';
+            userData.selectedCase = null;
+            selectedCaseInfo.textContent = 'Выберите кейс для открытия';
+            openCaseBtn.disabled = true;
+            
+            // Сбрасываем выделение кейса
+            document.querySelectorAll('.case-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+        }
+
+        // Обновление баланса
+        function updateBalance() {
+            balanceElement.textContent = `$${userData.balance}`;
+        }
+
+        // Добавление в историю
+        function addToHistory(caseItem, reward) {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const dateString = now.toLocaleDateString('ru-RU');
+            
+            const historyItem = {
+                caseName: caseItem.name,
+                casePrice: caseItem.price,
+                reward: reward,
+                timestamp: `${dateString} ${timeString}`,
+                profit: reward - caseItem.price
+            };
+            
+            userData.history.unshift(historyItem);
+            
+            // Ограничиваем историю последними 10 операциями
+            if (userData.history.length > 10) {
+                userData.history.pop();
+            }
+            
+            renderHistory();
+        }
+
+        // Отображение истории
+        function renderHistory() {
+            historyList.innerHTML = '';
+            
+            if (userData.history.length === 0) {
+                historyList.innerHTML = '<div style="text-align: center; color: var(--tg-theme-hint-color); padding: 20px;">История операций пуста</div>';
+                return;
+            }
+            
+            userData.history.forEach(item => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                
+                const profitClass = item.profit >= 0 ? 'profit-positive' : 'profit-negative';
+                const profitSign = item.profit >= 0 ? '+' : '';
+                
+                historyItem.innerHTML = `
+                    <div>
+                        <div>${item.caseName}</div>
+                        <div style="font-size: 12px; color: var(--tg-theme-hint-color);">${item.timestamp}</div>
+                    </div>
+                    <div class="history-profit ${profitClass}">
+                        ${profitSign}$${item.profit}
+                    </div>
+                `;
+                
+                historyList.appendChild(historyItem);
+            });
+        }
+
+        // Отправка данных в Telegram (если нужно)
+        function sendDataToTelegram() {
+            const data = {
+                balance: userData.balance,
+                totalCasesOpened: userData.history.length
+            };
+            
+            tg.sendData(JSON.stringify(data));
+        }
+
+        // Обработка события закрытия приложения
+        tg.onEvent('viewportChanged', () => {
+            // Обновляем интерфейс при изменении размера окна
+        });
+    </script>
+</body>
+</html>
